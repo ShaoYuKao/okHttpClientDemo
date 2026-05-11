@@ -1,0 +1,300 @@
+package com.example.okHttpClientDemo.utilities;
+
+import com.example.okHttpClientDemo.config.PropertyConfig;
+import okhttp3.MultipartBody;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
+import okhttp3.HttpUrl;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.Proxy;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * OkHttp HTTP 用戶端工具類別。
+ *
+ * <p>封裝 OkHttp3 常用的五種 HTTP 方法（GET、POST、PUT、PATCH、DELETE），
+ * 提供簡潔的呼叫介面。所有請求的基底 URL 及 Proxy 設定皆從
+ * {@link PropertyConfig} 讀取，不需在呼叫端重複設定。</p>
+ *
+ * <p>使用方式範例：</p>
+ * <pre>
+ * // GET 帶 QueryString
+ * Map&lt;String, String&gt; params = Map.of("key1", "value1", "key2", "value2");
+ * String result = okHttpClientUtility.get("/items", params);
+ *
+ * // POST 帶 form-data
+ * Map&lt;String, String&gt; form = Map.of("title", "Hello", "author", "Bob");
+ * String result = okHttpClientUtility.post("/items", form);
+ * </pre>
+ *
+ * @author  okHttpClientDemo
+ * @version 1.0
+ * @see PropertyConfig
+ */
+@Component
+public class OkHttpClientUtility {
+
+    /**
+     * 應用程式屬性設定，由 Spring 自動注入。
+     * 提供 API 基底 URL 與 Proxy 相關設定。
+     */
+    @Autowired
+    private PropertyConfig propertyConfig;
+
+    // =========================================================================
+    // 公開 HTTP 方法
+    // =========================================================================
+
+    /**
+     * 發送 HTTP GET 請求，並以 QueryString 方式帶入參數。
+     *
+     * <p>範例請求：{@code GET http://localhost:3000/items?key1=value1&key2=value2}</p>
+     *
+     * <p>範例回應：</p>
+     * <pre>
+     * {
+     *   "method": "GET",
+     *   "message": "QueryString 已轉換為 JSON",
+     *   "data": { "key1": "value1", "key2": "value2" }
+     * }
+     * </pre>
+     *
+     * @param path        API 路徑，例如 {@code /items}（不含 base URL）
+     * @param queryParams 要附加到 URL 的 QueryString 參數，可傳入 {@code null} 或空 Map 表示無參數
+     * @return 伺服器回應的 body 字串（通常為 JSON）
+     * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
+     */
+    public String get(String path, Map<String, String> queryParams) throws IOException {
+        // 以 HttpUrl.Builder 組合完整 URL（含 QueryString）
+        HttpUrl.Builder urlBuilder = HttpUrl.parse(propertyConfig.getApiUrl() + path).newBuilder();
+        if (queryParams != null) {
+            // 逐一將每個 key=value 加入 QueryString
+            for (Map.Entry<String, String> entry : queryParams.entrySet()) {
+                urlBuilder.addQueryParameter(entry.getKey(), entry.getValue());
+            }
+        }
+
+        Request request = new Request.Builder()
+                .url(urlBuilder.build())
+                .get()
+                .build();
+
+        return executeRequest(request);
+    }
+
+    /**
+     * 發送 HTTP POST 請求，以 multipart/form-data 格式傳送表單資料。
+     *
+     * <p>範例請求：{@code POST http://localhost:3000/items}，body 含 form-data 欄位</p>
+     *
+     * <p>範例回應：</p>
+     * <pre>
+     * {
+     *   "method": "POST",
+     *   "message": "form-data 已轉換為 JSON",
+     *   "data": { "title": "Hello", "author": "Bob" }
+     * }
+     * </pre>
+     *
+     * @param path     API 路徑，例如 {@code /items}
+     * @param formData 要以 form-data 格式傳送的欄位，key 為欄位名稱，value 為欄位值
+     * @return 伺服器回應的 body 字串（通常為 JSON）
+     * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
+     */
+    public String post(String path, Map<String, String> formData) throws IOException {
+        RequestBody body = buildFormBody(formData);
+
+        Request request = new Request.Builder()
+                .url(propertyConfig.getApiUrl() + path)
+                .post(body)
+                .build();
+
+        return executeRequest(request);
+    }
+
+    /**
+     * 發送 HTTP PUT 請求，以 multipart/form-data 格式取代指定 ID 的資源。
+     *
+     * <p>範例請求：{@code PUT http://localhost:3000/items/123}</p>
+     *
+     * <p>範例回應：</p>
+     * <pre>
+     * {
+     *   "method": "PUT",
+     *   "message": "ID 123 的資源已更新",
+     *   "id": "123",
+     *   "data": { "title": "Hello", "author": "Bob" }
+     * }
+     * </pre>
+     *
+     * @param path     API 路徑，例如 {@code /items}
+     * @param id       要更新的資源 ID，將附加在路徑後，例如 {@code 123}
+     * @param formData 要以 form-data 格式傳送的欄位
+     * @return 伺服器回應的 body 字串（通常為 JSON）
+     * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
+     */
+    public String put(String path, String id, Map<String, String> formData) throws IOException {
+        RequestBody body = buildFormBody(formData);
+
+        // PUT 目標 URL 格式為：baseUrl + path + "/" + id，例如 http://localhost:3000/items/123
+        Request request = new Request.Builder()
+                .url(propertyConfig.getApiUrl() + path + "/" + id)
+                .put(body)
+                .build();
+
+        return executeRequest(request);
+    }
+
+    /**
+     * 發送 HTTP PATCH 請求，以 multipart/form-data 格式部分更新指定 ID 的資源。
+     *
+     * <p>範例請求：{@code PATCH http://localhost:3000/items/123}</p>
+     *
+     * <p>範例回應：</p>
+     * <pre>
+     * {
+     *   "method": "PATCH",
+     *   "message": "ID 123 的資源已部分更新",
+     *   "id": "123",
+     *   "data": { "title": "Hello", "author": "Bob" }
+     * }
+     * </pre>
+     *
+     * @param path     API 路徑，例如 {@code /items}
+     * @param id       要部分更新的資源 ID
+     * @param formData 要以 form-data 格式傳送的欄位
+     * @return 伺服器回應的 body 字串（通常為 JSON）
+     * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
+     */
+    public String patch(String path, String id, Map<String, String> formData) throws IOException {
+        RequestBody body = buildFormBody(formData);
+
+        Request request = new Request.Builder()
+                .url(propertyConfig.getApiUrl() + path + "/" + id)
+                .patch(body)
+                .build();
+
+        return executeRequest(request);
+    }
+
+    /**
+     * 發送 HTTP DELETE 請求，刪除指定 ID 的資源。
+     *
+     * <p>範例請求：{@code DELETE http://localhost:3000/items/123}</p>
+     *
+     * <p>範例回應：</p>
+     * <pre>
+     * {
+     *   "method": "DELETE",
+     *   "message": "ID 123 的資源已刪除",
+     *   "id": "123",
+     *   "query": {}
+     * }
+     * </pre>
+     *
+     * @param path API 路徑，例如 {@code /items}
+     * @param id   要刪除的資源 ID
+     * @return 伺服器回應的 body 字串（通常為 JSON）
+     * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
+     */
+    public String delete(String path, String id) throws IOException {
+        // DELETE 請求需要帶一個空的 RequestBody（符合 OkHttp 對 DELETE 方法的要求）
+        RequestBody emptyBody = new MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .build();
+
+        Request request = new Request.Builder()
+                .url(propertyConfig.getApiUrl() + path + "/" + id)
+                .delete(emptyBody)
+                .build();
+
+        return executeRequest(request);
+    }
+
+    // =========================================================================
+    // 私有輔助方法
+    // =========================================================================
+
+    /**
+     * 建立 OkHttpClient 實例，並根據 {@link PropertyConfig} 的設定決定是否啟用 Proxy。
+     *
+     * <p>逾時設定：</p>
+     * <ul>
+     *   <li>連線逾時（connectTimeout）：30 秒</li>
+     *   <li>讀取逾時（readTimeout）：60 秒</li>
+     *   <li>寫入逾時（writeTimeout）：60 秒</li>
+     * </ul>
+     *
+     * <p>若 {@code api.useProxy=true}，則所有請求會透過
+     * {@code api.proxyHost:api.port} 所指定的 HTTP Proxy 伺服器轉發。</p>
+     *
+     * @return 已設定好的 {@link OkHttpClient} 實例
+     */
+    private OkHttpClient buildClient() {
+        OkHttpClient.Builder builder = new OkHttpClient.Builder()
+                .connectTimeout(30, TimeUnit.SECONDS)   // 等待伺服器建立連線的最長時間
+                .readTimeout(60, TimeUnit.SECONDS)      // 等待伺服器回應資料的最長時間
+                .writeTimeout(60, TimeUnit.SECONDS);    // 傳送請求資料的最長時間
+
+        // 若設定啟用 Proxy，則加入 Proxy 設定
+        if (propertyConfig.isUseProxy()) {
+            builder.proxy(new Proxy(
+                    Proxy.Type.HTTP,
+                    new InetSocketAddress(propertyConfig.getProxyHost(), propertyConfig.getProxyPort())
+            ));
+        }
+
+        return builder.build();
+    }
+
+    /**
+     * 將 {@code Map} 格式的表單欄位組合成 OkHttp {@link RequestBody}（multipart/form-data）。
+     *
+     * <p>multipart/form-data 是 HTML 表單最常用的編碼格式，
+     * 可同時傳送多個文字欄位（甚至檔案）。</p>
+     *
+     * @param formData 表單欄位 Map，key 為欄位名稱，value 為欄位值；
+     *                 傳入 {@code null} 或空 Map 時回傳空 body
+     * @return 組合完成的 {@link RequestBody}
+     */
+    private RequestBody buildFormBody(Map<String, String> formData) {
+        MultipartBody.Builder bodyBuilder = new MultipartBody.Builder()
+                .setType(MultipartBody.FORM); // 指定編碼型別為 multipart/form-data
+
+        if (formData != null) {
+            // 逐一將每個 key=value 加入 form-data 欄位
+            for (Map.Entry<String, String> entry : formData.entrySet()) {
+                bodyBuilder.addFormDataPart(entry.getKey(), entry.getValue());
+            }
+        }
+
+        return bodyBuilder.build();
+    }
+
+    /**
+     * 執行 HTTP 請求並回傳回應的 body 字串。
+     *
+     * <p>使用 try-with-resources 確保 {@link Response} 物件在使用完畢後自動關閉，
+     * 避免連線資源洩漏。</p>
+     *
+     * @param request 已組合完成的 {@link Request} 物件
+     * @return 伺服器回應的 body 字串；若 body 為空則回傳空字串 {@code ""}
+     * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
+     */
+    private String executeRequest(Request request) throws IOException {
+        OkHttpClient client = buildClient();
+
+        // try-with-resources：Response 實作了 Closeable，離開 try 區塊後會自動關閉
+        try (Response response = client.newCall(request).execute()) {
+            return response.body() != null ? response.body().string() : "";
+        }
+    }
+}
+
