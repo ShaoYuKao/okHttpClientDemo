@@ -197,5 +197,107 @@ class OkHttpClientDemoApplicationTests {
 
 		assertNotNull(response);
 	}
+
+	// =========================================================================
+	// application/x-www-form-urlencoded 測試
+	// =========================================================================
+
+	/**
+	 * 測試 HTTP POST 請求，以 {@code application/x-www-form-urlencoded} 格式傳送表單資料。
+	 *
+	 * <p>對 {@code POST /items} 發出請求，body 為 {@code key1=value1&key2=value2}，
+	 * 驗證伺服器回應不為 {@code null}。</p>
+	 *
+	 * <p>預期回應格式：</p>
+	 * <pre>
+	 * {
+	 *   "method": "POST",
+	 *   "contentType": "application/x-www-form-urlencoded",
+	 *   "message": "x-www-form-urlencoded 已轉換為 JSON",
+	 *   "data": { "key1": "value1", "key2": "value2" }
+	 * }
+	 * </pre>
+	 *
+	 * @throws IOException 若網路連線發生問題時拋出
+	 */
+	@Test
+	void testPostUrlEncoded() throws IOException {
+		Map<String, String> formData = new LinkedHashMap<>();
+		formData.put("key1", "value1");
+		formData.put("key2", "value2");
+
+		String response = okHttpClientUtility.post("/items", formData, "application/x-www-form-urlencoded");
+
+		System.out.println("=== POST (x-www-form-urlencoded) Response ===");
+		System.out.println(response);
+
+		assertNotNull(response);
+	}
+
+	/**
+	 * 測試 HTTP PUT 請求，以 {@code application/x-www-form-urlencoded} 格式取代指定 ID 的資源。
+	 *
+	 * <p>對 {@code PUT /items/123} 發出請求，body 為 {@code key1=value1&key2=value2}，
+	 * 驗證伺服器回應不為 {@code null}。</p>
+	 *
+	 * <p>預期回應格式：</p>
+	 * <pre>
+	 * {
+	 *   "method": "PUT",
+	 *   "contentType": "application/x-www-form-urlencoded",
+	 *   "message": "ID 123 的資源已更新",
+	 *   "id": "123",
+	 *   "data": { "key1": "value1", "key2": "value2" }
+	 * }
+	 * </pre>
+	 *
+	 * @throws IOException 若網路連線發生問題時拋出
+	 */
+	@Test
+	void testPutUrlEncoded() throws IOException {
+		Map<String, String> formData = new LinkedHashMap<>();
+		formData.put("key1", "value1");
+		formData.put("key2", "value2");
+
+		String response = okHttpClientUtility.put("/items", "123", formData, "application/x-www-form-urlencoded");
+
+		System.out.println("=== PUT (x-www-form-urlencoded) Response ===");
+		System.out.println(response);
+
+		assertNotNull(response);
+	}
+
+	/**
+	 * 測試 HTTP PATCH 請求，以 {@code application/x-www-form-urlencoded} 格式部分更新指定 ID 的資源。
+	 *
+	 * <p>對 {@code PATCH /items/123} 發出請求，body 為 {@code key1=value1&key2=value2}，
+	 * 驗證伺服器回應不為 {@code null}。</p>
+	 *
+	 * <p>預期回應格式：</p>
+	 * <pre>
+	 * {
+	 *   "method": "PATCH",
+	 *   "contentType": "application/x-www-form-urlencoded",
+	 *   "message": "ID 123 的資源已部分更新",
+	 *   "id": "123",
+	 *   "data": { "key1": "value1", "key2": "value2" }
+	 * }
+	 * </pre>
+	 *
+	 * @throws IOException 若網路連線發生問題時拋出
+	 */
+	@Test
+	void testPatchUrlEncoded() throws IOException {
+		Map<String, String> formData = new LinkedHashMap<>();
+		formData.put("key1", "value1");
+		formData.put("key2", "value2");
+
+		String response = okHttpClientUtility.patch("/items", "123", formData, "application/x-www-form-urlencoded");
+
+		System.out.println("=== PATCH (x-www-form-urlencoded) Response ===");
+		System.out.println(response);
+
+		assertNotNull(response);
+	}
 }
 

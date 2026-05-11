@@ -1,6 +1,7 @@
 package com.example.okHttpClientDemo.utilities;
 
 import com.example.okHttpClientDemo.config.PropertyConfig;
+import okhttp3.MediaType;
 import okhttp3.MultipartBody;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -13,6 +14,8 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -29,9 +32,13 @@ import java.util.concurrent.TimeUnit;
  * Map&lt;String, String&gt; params = Map.of("key1", "value1", "key2", "value2");
  * String result = okHttpClientUtility.get("/items", params);
  *
- * // POST 帶 form-data
+ * // POST 帶 multipart/form-data（預設）
  * Map&lt;String, String&gt; form = Map.of("title", "Hello", "author", "Bob");
  * String result = okHttpClientUtility.post("/items", form);
+ *
+ * // POST 帶 application/x-www-form-urlencoded
+ * Map&lt;String, String&gt; form = Map.of("key1", "value1", "key2", "value2");
+ * String result = okHttpClientUtility.post("/items", form, "application/x-www-form-urlencoded");
  * </pre>
  *
  * @author  okHttpClientDemo
@@ -120,6 +127,48 @@ public class OkHttpClientUtility {
     }
 
     /**
+     * 發送 HTTP POST 請求，依 {@code contentType} 決定傳送格式。
+     *
+     * <p>支援的 Content-Type：</p>
+     * <ul>
+     *   <li>{@code multipart/form-data}（預設，當傳入其他值時亦使用此格式）</li>
+     *   <li>{@code application/x-www-form-urlencoded}</li>
+     * </ul>
+     *
+     * <p>範例請求（x-www-form-urlencoded）：{@code POST http://localhost:3000/items}，
+     * body 為 {@code key1=value1&key2=value2}</p>
+     *
+     * <p>範例回應：</p>
+     * <pre>
+     * {
+     *   "method": "POST",
+     *   "contentType": "application/x-www-form-urlencoded",
+     *   "message": "x-www-form-urlencoded 已轉換為 JSON",
+     *   "data": { "key1": "value1", "key2": "value2" }
+     * }
+     * </pre>
+     *
+     * @param path        API 路徑，例如 {@code /items}
+     * @param formData    要傳送的欄位，key 為欄位名稱，value 為欄位值
+     * @param contentType 指定 Content-Type，例如 {@code "application/x-www-form-urlencoded"}
+     *                    或 {@code "multipart/form-data"}
+     * @return 伺服器回應的 body 字串（通常為 JSON）
+     * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
+     */
+    public String post(String path, Map<String, String> formData, String contentType) throws IOException {
+        RequestBody body = "application/x-www-form-urlencoded".equals(contentType)
+                ? buildUrlEncodedBody(formData)
+                : buildFormBody(formData);
+
+        Request request = new Request.Builder()
+                .url(propertyConfig.getApiUrl() + path)
+                .post(body)
+                .build();
+
+        return executeRequest(request);
+    }
+
+    /**
      * 發送 HTTP PUT 請求，以 multipart/form-data 格式取代指定 ID 的資源。
      *
      * <p>範例請求：{@code PUT http://localhost:3000/items/123}</p>
@@ -153,6 +202,35 @@ public class OkHttpClientUtility {
     }
 
     /**
+     * 發送 HTTP PUT 請求，依 {@code contentType} 決定傳送格式，取代指定 ID 的資源。
+     *
+     * <p>支援的 Content-Type：</p>
+     * <ul>
+     *   <li>{@code multipart/form-data}（預設）</li>
+     *   <li>{@code application/x-www-form-urlencoded}</li>
+     * </ul>
+     *
+     * @param path        API 路徑，例如 {@code /items}
+     * @param id          要更新的資源 ID
+     * @param formData    要傳送的欄位
+     * @param contentType 指定 Content-Type
+     * @return 伺服器回應的 body 字串（通常為 JSON）
+     * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
+     */
+    public String put(String path, String id, Map<String, String> formData, String contentType) throws IOException {
+        RequestBody body = "application/x-www-form-urlencoded".equals(contentType)
+                ? buildUrlEncodedBody(formData)
+                : buildFormBody(formData);
+
+        Request request = new Request.Builder()
+                .url(propertyConfig.getApiUrl() + path + "/" + id)
+                .put(body)
+                .build();
+
+        return executeRequest(request);
+    }
+
+    /**
      * 發送 HTTP PATCH 請求，以 multipart/form-data 格式部分更新指定 ID 的資源。
      *
      * <p>範例請求：{@code PATCH http://localhost:3000/items/123}</p>
@@ -175,6 +253,35 @@ public class OkHttpClientUtility {
      */
     public String patch(String path, String id, Map<String, String> formData) throws IOException {
         RequestBody body = buildFormBody(formData);
+
+        Request request = new Request.Builder()
+                .url(propertyConfig.getApiUrl() + path + "/" + id)
+                .patch(body)
+                .build();
+
+        return executeRequest(request);
+    }
+
+    /**
+     * 發送 HTTP PATCH 請求，依 {@code contentType} 決定傳送格式，部分更新指定 ID 的資源。
+     *
+     * <p>支援的 Content-Type：</p>
+     * <ul>
+     *   <li>{@code multipart/form-data}（預設）</li>
+     *   <li>{@code application/x-www-form-urlencoded}</li>
+     * </ul>
+     *
+     * @param path        API 路徑，例如 {@code /items}
+     * @param id          要部分更新的資源 ID
+     * @param formData    要傳送的欄位
+     * @param contentType 指定 Content-Type
+     * @return 伺服器回應的 body 字串（通常為 JSON）
+     * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
+     */
+    public String patch(String path, String id, Map<String, String> formData, String contentType) throws IOException {
+        RequestBody body = "application/x-www-form-urlencoded".equals(contentType)
+                ? buildUrlEncodedBody(formData)
+                : buildFormBody(formData);
 
         Request request = new Request.Builder()
                 .url(propertyConfig.getApiUrl() + path + "/" + id)
@@ -276,6 +383,38 @@ public class OkHttpClientUtility {
         }
 
         return bodyBuilder.build();
+    }
+
+    /**
+     * 將 {@code Map} 格式的表單欄位組合成 OkHttp {@link RequestBody}（application/x-www-form-urlencoded）。
+     *
+     * <p>x-www-form-urlencoded 是 HTML 表單預設的編碼格式，
+     * 資料以 {@code key=value&key2=value2} 的形式放在 request body 中。</p>
+     *
+     * <p>特殊字元（如空格、中文）會自動進行 URL 百分比編碼（Percent-encoding），
+     * 例如空格會編碼成 {@code +}，中文字「你好」會編碼成 {@code %E4%BD%A0%E5%A5%BD}。</p>
+     *
+     * @param formData 表單欄位 Map，key 為欄位名稱，value 為欄位值；
+     *                 傳入 {@code null} 或空 Map 時回傳空 body
+     * @return 組合完成的 {@link RequestBody}，Content-Type 為 {@code application/x-www-form-urlencoded}
+     */
+    private RequestBody buildUrlEncodedBody(Map<String, String> formData) {
+        MediaType mediaType = MediaType.parse("application/x-www-form-urlencoded");
+        StringBuilder sb = new StringBuilder();
+
+        if (formData != null) {
+            for (Map.Entry<String, String> entry : formData.entrySet()) {
+                if (sb.length() > 0) {
+                    sb.append("&"); // 多個參數之間用 & 分隔
+                }
+                // 對 key 和 value 進行 URL 百分比編碼，確保特殊字元不破壞格式
+                sb.append(URLEncoder.encode(entry.getKey(), StandardCharsets.UTF_8));
+                sb.append("=");
+                sb.append(URLEncoder.encode(entry.getValue(), StandardCharsets.UTF_8));
+            }
+        }
+
+        return RequestBody.create(sb.toString(), mediaType);
     }
 
     /**
