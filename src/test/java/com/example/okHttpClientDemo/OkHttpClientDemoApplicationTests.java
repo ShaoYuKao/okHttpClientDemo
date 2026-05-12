@@ -199,6 +199,53 @@ class OkHttpClientDemoApplicationTests {
 		assertNotNull(response);
 	}
 
+	/**
+	 * 測試 HTTP GET 請求，同時帶入 QueryString 參數與自訂 HTTP 標頭。
+	 *
+	 * <p>對 {@code GET /items?key1=value1} 發出請求，並附加 {@code X-Custom-Header} 與
+	 * {@code Authorization} 標頭，驗證伺服器回應不為 {@code null}。</p>
+	 *
+	 * @throws IOException 若網路連線發生問題時拋出
+	 */
+	@Test
+	void testGetWithHeaders() throws IOException {
+		Map<String, String> queryParams = new LinkedHashMap<>();
+		queryParams.put("key1", "value1");
+
+		Map<String, String> headers = new LinkedHashMap<>();
+		headers.put("X-Custom-Header", "test-value");
+		headers.put("Authorization", "Bearer test-token");
+
+		String response = okHttpClientUtility.get("/items", queryParams, headers);
+
+		System.out.println("=== GET with Headers Response ===");
+		System.out.println(response);
+
+		assertNotNull(response);
+	}
+
+	/**
+	 * 測試 HTTP POST 請求，以 {@code application/json} 格式傳送資料，同時附加自訂 HTTP 標頭。
+	 *
+	 * @throws IOException 若網路連線發生問題時拋出
+	 */
+	@Test
+	void testPostJsonWithHeaders() throws IOException {
+		Map<String, String> formData = new LinkedHashMap<>();
+		formData.put("key1", "value1");
+		formData.put("key2", "value2");
+
+		Map<String, String> headers = new LinkedHashMap<>();
+		headers.put("Authorization", "Bearer test-token");
+
+		String response = okHttpClientUtility.post("/items", formData, ContentType.APPLICATION_JSON, headers);
+
+		System.out.println("=== POST (application/json) with Headers Response ===");
+		System.out.println(response);
+
+		assertNotNull(response);
+	}
+
 	// =========================================================================
 	// application/x-www-form-urlencoded 測試
 	// =========================================================================

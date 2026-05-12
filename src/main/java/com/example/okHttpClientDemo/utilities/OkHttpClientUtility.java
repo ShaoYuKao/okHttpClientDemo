@@ -44,6 +44,11 @@ import java.util.concurrent.TimeUnit;
  * // POST 帶 application/json
  * Map&lt;String, String&gt; form = Map.of("key1", "value1", "key2", "value2");
  * String result = okHttpClientUtility.post("/items", form, ContentType.APPLICATION_JSON);
+ *
+ * // 任何方法皆可附加自訂 HTTP 標頭
+ * Map&lt;String, String&gt; headers = Map.of("Authorization", "Bearer token", "X-Custom", "value");
+ * String result = okHttpClientUtility.get("/items", params, headers);
+ * String result = okHttpClientUtility.post("/items", form, ContentType.APPLICATION_JSON, headers);
  * </pre>
  *
  * @author  okHttpClientDemo
@@ -84,21 +89,34 @@ public class OkHttpClientUtility {
      * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
      */
     public String get(String path, Map<String, String> queryParams) throws IOException {
-        // 以 HttpUrl.Builder 組合完整 URL（含 QueryString）
+        return get(path, queryParams, null);
+    }
+
+    /**
+     * 發送 HTTP GET 請求，並以 QueryString 方式帶入參數，同時附加自訂 HTTP 標頭。
+     *
+     * <p>範例請求：{@code GET http://localhost:3000/items?key1=value1&key2=value2}</p>
+     *
+     * @param path        API 路徑，例如 {@code /items}（不含 base URL）
+     * @param queryParams 要附加到 URL 的 QueryString 參數，可傳入 {@code null} 或空 Map 表示無參數
+     * @param headers     自訂 HTTP 標頭，例如 {@code {"Authorization": "Bearer token"}}；
+     *                    可傳入 {@code null} 表示不附加任何自訂標頭
+     * @return 伺服器回應的 body 字串（通常為 JSON）
+     * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
+     */
+    public String get(String path, Map<String, String> queryParams, Map<String, String> headers) throws IOException {
         HttpUrl.Builder urlBuilder = HttpUrl.parse(propertyConfig.getApiUrl() + path).newBuilder();
         if (queryParams != null) {
-            // 逐一將每個 key=value 加入 QueryString
             for (Map.Entry<String, String> entry : queryParams.entrySet()) {
                 urlBuilder.addQueryParameter(entry.getKey(), entry.getValue());
             }
         }
 
-        Request request = new Request.Builder()
+        Request.Builder requestBuilder = new Request.Builder()
                 .url(urlBuilder.build())
-                .get()
-                .build();
-
-        return executeRequest(request);
+                .get();
+        applyHeaders(requestBuilder, headers);
+        return executeRequest(requestBuilder.build());
     }
 
     /**
@@ -121,14 +139,7 @@ public class OkHttpClientUtility {
      * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
      */
     public String post(String path, Map<String, String> formData) throws IOException {
-        RequestBody body = buildFormBody(formData);
-
-        Request request = new Request.Builder()
-                .url(propertyConfig.getApiUrl() + path)
-                .post(body)
-                .build();
-
-        return executeRequest(request);
+        return post(path, formData, (ContentType) null, null);
     }
 
     /**
@@ -150,14 +161,48 @@ public class OkHttpClientUtility {
      * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
      */
     public String post(String path, Map<String, String> formData, ContentType contentType) throws IOException {
+        return post(path, formData, contentType, null);
+    }
+
+    /**
+     * 發送 HTTP POST 請求，以 multipart/form-data 格式傳送表單資料，同時附加自訂 HTTP 標頭。
+     *
+     * @param path     API 路徑，例如 {@code /items}
+     * @param formData 要以 form-data 格式傳送的欄位，key 為欄位名稱，value 為欄位值
+     * @param headers  自訂 HTTP 標頭；可傳入 {@code null} 表示不附加任何自訂標頭
+     * @return 伺服器回應的 body 字串（通常為 JSON）
+     * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
+     */
+    public String post(String path, Map<String, String> formData, Map<String, String> headers) throws IOException {
+        return post(path, formData, (ContentType) null, headers);
+    }
+
+    /**
+     * 發送 HTTP POST 請求，依 {@code contentType} 決定傳送格式，同時附加自訂 HTTP 標頭。
+     *
+     * <p>支援的 Content-Type：</p>
+     * <ul>
+     *   <li>{@code multipart/form-data}（預設，當傳入其他值時亦使用此格式）</li>
+     *   <li>{@code application/x-www-form-urlencoded}</li>
+     *   <li>{@code application/json}（Map 會自動序列化為 JSON 字串）</li>
+     * </ul>
+     *
+     * @param path        API 路徑，例如 {@code /items}
+     * @param formData    要傳送的欄位，key 為欄位名稱，value 為欄位值
+     * @param contentType 指定 Content-Type，使用 {@link ContentType} 列舉，
+     *                    例如 {@code ContentType.APPLICATION_JSON}
+     * @param headers     自訂 HTTP 標頭；可傳入 {@code null} 表示不附加任何自訂標頭
+     * @return 伺服器回應的 body 字串（通常為 JSON）
+     * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
+     */
+    public String post(String path, Map<String, String> formData, ContentType contentType, Map<String, String> headers) throws IOException {
         RequestBody body = buildBody(formData, contentType);
 
-        Request request = new Request.Builder()
+        Request.Builder requestBuilder = new Request.Builder()
                 .url(propertyConfig.getApiUrl() + path)
-                .post(body)
-                .build();
-
-        return executeRequest(request);
+                .post(body);
+        applyHeaders(requestBuilder, headers);
+        return executeRequest(requestBuilder.build());
     }
 
     /**
@@ -182,15 +227,7 @@ public class OkHttpClientUtility {
      * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
      */
     public String put(String path, String id, Map<String, String> formData) throws IOException {
-        RequestBody body = buildFormBody(formData);
-
-        // PUT 目標 URL 格式為：baseUrl + path + "/" + id，例如 http://localhost:3000/items/123
-        Request request = new Request.Builder()
-                .url(propertyConfig.getApiUrl() + path + "/" + id)
-                .put(body)
-                .build();
-
-        return executeRequest(request);
+        return put(path, id, formData, (ContentType) null, null);
     }
 
     /**
@@ -211,14 +248,49 @@ public class OkHttpClientUtility {
      * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
      */
     public String put(String path, String id, Map<String, String> formData, ContentType contentType) throws IOException {
+        return put(path, id, formData, contentType, null);
+    }
+
+    /**
+     * 發送 HTTP PUT 請求，以 multipart/form-data 格式取代指定 ID 的資源，同時附加自訂 HTTP 標頭。
+     *
+     * @param path     API 路徑，例如 {@code /items}
+     * @param id       要更新的資源 ID，將附加在路徑後，例如 {@code 123}
+     * @param formData 要以 form-data 格式傳送的欄位
+     * @param headers  自訂 HTTP 標頭；可傳入 {@code null} 表示不附加任何自訂標頭
+     * @return 伺服器回應的 body 字串（通常為 JSON）
+     * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
+     */
+    public String put(String path, String id, Map<String, String> formData, Map<String, String> headers) throws IOException {
+        return put(path, id, formData, (ContentType) null, headers);
+    }
+
+    /**
+     * 發送 HTTP PUT 請求，依 {@code contentType} 決定傳送格式，取代指定 ID 的資源，同時附加自訂 HTTP 標頭。
+     *
+     * <p>支援的 Content-Type：</p>
+     * <ul>
+     *   <li>{@code multipart/form-data}（預設）</li>
+     *   <li>{@code application/x-www-form-urlencoded}</li>
+     *   <li>{@code application/json}（Map 會自動序列化為 JSON 字串）</li>
+     * </ul>
+     *
+     * @param path        API 路徑，例如 {@code /items}
+     * @param id          要更新的資源 ID
+     * @param formData    要傳送的欄位
+     * @param contentType 指定 Content-Type，使用 {@link ContentType} 列舉
+     * @param headers     自訂 HTTP 標頭；可傳入 {@code null} 表示不附加任何自訂標頭
+     * @return 伺服器回應的 body 字串（通常為 JSON）
+     * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
+     */
+    public String put(String path, String id, Map<String, String> formData, ContentType contentType, Map<String, String> headers) throws IOException {
         RequestBody body = buildBody(formData, contentType);
 
-        Request request = new Request.Builder()
+        Request.Builder requestBuilder = new Request.Builder()
                 .url(propertyConfig.getApiUrl() + path + "/" + id)
-                .put(body)
-                .build();
-
-        return executeRequest(request);
+                .put(body);
+        applyHeaders(requestBuilder, headers);
+        return executeRequest(requestBuilder.build());
     }
 
     /**
@@ -243,14 +315,7 @@ public class OkHttpClientUtility {
      * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
      */
     public String patch(String path, String id, Map<String, String> formData) throws IOException {
-        RequestBody body = buildFormBody(formData);
-
-        Request request = new Request.Builder()
-                .url(propertyConfig.getApiUrl() + path + "/" + id)
-                .patch(body)
-                .build();
-
-        return executeRequest(request);
+        return patch(path, id, formData, (ContentType) null, null);
     }
 
     /**
@@ -271,14 +336,49 @@ public class OkHttpClientUtility {
      * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
      */
     public String patch(String path, String id, Map<String, String> formData, ContentType contentType) throws IOException {
+        return patch(path, id, formData, contentType, null);
+    }
+
+    /**
+     * 發送 HTTP PATCH 請求，以 multipart/form-data 格式部分更新指定 ID 的資源，同時附加自訂 HTTP 標頭。
+     *
+     * @param path     API 路徑，例如 {@code /items}
+     * @param id       要部分更新的資源 ID
+     * @param formData 要以 form-data 格式傳送的欄位
+     * @param headers  自訂 HTTP 標頭；可傳入 {@code null} 表示不附加任何自訂標頭
+     * @return 伺服器回應的 body 字串（通常為 JSON）
+     * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
+     */
+    public String patch(String path, String id, Map<String, String> formData, Map<String, String> headers) throws IOException {
+        return patch(path, id, formData, (ContentType) null, headers);
+    }
+
+    /**
+     * 發送 HTTP PATCH 請求，依 {@code contentType} 決定傳送格式，部分更新指定 ID 的資源，同時附加自訂 HTTP 標頭。
+     *
+     * <p>支援的 Content-Type：</p>
+     * <ul>
+     *   <li>{@code multipart/form-data}（預設）</li>
+     *   <li>{@code application/x-www-form-urlencoded}</li>
+     *   <li>{@code application/json}（Map 會自動序列化為 JSON 字串）</li>
+     * </ul>
+     *
+     * @param path        API 路徑，例如 {@code /items}
+     * @param id          要部分更新的資源 ID
+     * @param formData    要傳送的欄位
+     * @param contentType 指定 Content-Type，使用 {@link ContentType} 列舉
+     * @param headers     自訂 HTTP 標頭；可傳入 {@code null} 表示不附加任何自訂標頭
+     * @return 伺服器回應的 body 字串（通常為 JSON）
+     * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
+     */
+    public String patch(String path, String id, Map<String, String> formData, ContentType contentType, Map<String, String> headers) throws IOException {
         RequestBody body = buildBody(formData, contentType);
 
-        Request request = new Request.Builder()
+        Request.Builder requestBuilder = new Request.Builder()
                 .url(propertyConfig.getApiUrl() + path + "/" + id)
-                .patch(body)
-                .build();
-
-        return executeRequest(request);
+                .patch(body);
+        applyHeaders(requestBuilder, headers);
+        return executeRequest(requestBuilder.build());
     }
 
     /**
@@ -302,17 +402,7 @@ public class OkHttpClientUtility {
      * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
      */
     public String delete(String path, String id) throws IOException {
-        // DELETE 請求需要帶一個空的 RequestBody（符合 OkHttp 對 DELETE 方法的要求）
-        RequestBody emptyBody = new MultipartBody.Builder()
-                .setType(MultipartBody.FORM)
-                .build();
-
-        Request request = new Request.Builder()
-                .url(propertyConfig.getApiUrl() + path + "/" + id)
-                .delete(emptyBody)
-                .build();
-
-        return executeRequest(request);
+        return delete(path, id, null, null, null);
     }
 
     /**
@@ -325,14 +415,7 @@ public class OkHttpClientUtility {
      * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
      */
     public String delete(String path, String id, Map<String, String> formData) throws IOException {
-        RequestBody body = buildFormBody(formData);
-
-        Request request = new Request.Builder()
-                .url(propertyConfig.getApiUrl() + path + "/" + id)
-                .delete(body)
-                .build();
-
-        return executeRequest(request);
+        return delete(path, id, formData, null, null);
     }
 
     /**
@@ -364,19 +447,79 @@ public class OkHttpClientUtility {
      * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
      */
     public String delete(String path, String id, Map<String, String> formData, ContentType contentType) throws IOException {
-        RequestBody body = buildBody(formData, contentType);
+        return delete(path, id, formData, contentType, null);
+    }
 
-        Request request = new Request.Builder()
+    /**
+     * 發送 HTTP DELETE 請求，以 multipart/form-data 格式帶入 body，刪除指定 ID 的資源，同時附加自訂 HTTP 標頭。
+     *
+     * <p>若需不帶 body 但附加標頭，可傳入 {@code null} 給 {@code formData}，
+     * 例如 {@code delete("/items", "123", null, headers)}。</p>
+     *
+     * @param path     API 路徑，例如 {@code /items}
+     * @param id       要刪除的資源 ID
+     * @param formData 要以 form-data 格式傳送的欄位；傳入 {@code null} 表示空 body
+     * @param headers  自訂 HTTP 標頭；可傳入 {@code null} 表示不附加任何自訂標頭
+     * @return 伺服器回應的 body 字串（通常為 JSON）
+     * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
+     */
+    public String delete(String path, String id, Map<String, String> formData, Map<String, String> headers) throws IOException {
+        return delete(path, id, formData, null, headers);
+    }
+
+    /**
+     * 發送 HTTP DELETE 請求，依 {@code contentType} 決定 body 格式，刪除指定 ID 的資源，同時附加自訂 HTTP 標頭。
+     *
+     * <p>支援的 Content-Type：</p>
+     * <ul>
+     *   <li>{@code multipart/form-data}（預設）</li>
+     *   <li>{@code application/x-www-form-urlencoded}</li>
+     *   <li>{@code application/json}（Map 會自動序列化為 JSON 字串）</li>
+     * </ul>
+     *
+     * @param path        API 路徑，例如 {@code /items}
+     * @param id          要刪除的資源 ID
+     * @param formData    要傳送的欄位；傳入 {@code null} 表示空 body
+     * @param contentType 指定 Content-Type，使用 {@link ContentType} 列舉
+     * @param headers     自訂 HTTP 標頭；可傳入 {@code null} 表示不附加任何自訂標頭
+     * @return 伺服器回應的 body 字串（通常為 JSON）
+     * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
+     */
+    public String delete(String path, String id, Map<String, String> formData, ContentType contentType, Map<String, String> headers) throws IOException {
+        // 若未提供 formData，則建立空的 body；否則依 contentType 建構
+        // 注意：OkHttp5 不允許建立空的 MultipartBody，改用空的 application/octet-stream body
+        RequestBody body = formData != null
+                ? buildBody(formData, contentType)
+                : RequestBody.create(new byte[0], MediaType.parse("application/octet-stream"));
+
+        Request.Builder requestBuilder = new Request.Builder()
                 .url(propertyConfig.getApiUrl() + path + "/" + id)
-                .delete(body)
-                .build();
-
-        return executeRequest(request);
+                .delete(body);
+        applyHeaders(requestBuilder, headers);
+        return executeRequest(requestBuilder.build());
     }
 
     // =========================================================================
     // 私有輔助方法
     // =========================================================================
+
+    /**
+     * 將自訂 HTTP 標頭逐一加入 {@link Request.Builder}。
+     *
+     * <p>若 {@code headers} 為 {@code null}，則不做任何處理。</p>
+     *
+     * @param requestBuilder 要加入標頭的 {@link Request.Builder}
+     * @param headers        自訂 HTTP 標頭 Map，key 為標頭名稱，value 為標頭值；
+     *                       傳入 {@code null} 時略過不處理
+     */
+    private void applyHeaders(Request.Builder requestBuilder, Map<String, String> headers) {
+        if (headers == null) {
+            return;
+        }
+        for (Map.Entry<String, String> entry : headers.entrySet()) {
+            requestBuilder.addHeader(entry.getKey(), entry.getValue());
+        }
+    }
 
     /**
      * 建立 OkHttpClient 實例，並根據 {@link PropertyConfig} 的設定決定是否啟用 Proxy。
