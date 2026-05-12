@@ -299,5 +299,140 @@ class OkHttpClientDemoApplicationTests {
 
 		assertNotNull(response);
 	}
+
+	// =========================================================================
+	// application/json 測試
+	// =========================================================================
+
+	/**
+	 * 測試 HTTP POST 請求，以 {@code application/json} 格式傳送資料。
+	 *
+	 * <p>對 {@code POST /items} 發出請求，body 為 JSON 物件，
+	 * 驗證伺服器回應不為 {@code null}。</p>
+	 *
+	 * <p>預期回應格式：</p>
+	 * <pre>
+	 * {
+	 *   "method": "POST",
+	 *   "contentType": "application/json",
+	 *   "message": "JSON body 已接收並回傳",
+	 *   "data": { "key1": "value1", "key2": "value2" }
+	 * }
+	 * </pre>
+	 *
+	 * @throws IOException 若網路連線發生問題時拋出
+	 */
+	@Test
+	void testPostJson() throws IOException {
+		Map<String, String> formData = new LinkedHashMap<>();
+		formData.put("key1", "value1");
+		formData.put("key2", "value2");
+
+		String response = okHttpClientUtility.post("/items", formData, "application/json");
+
+		System.out.println("=== POST (application/json) Response ===");
+		System.out.println(response);
+
+		assertNotNull(response);
+	}
+
+	/**
+	 * 測試 HTTP PUT 請求，以 {@code application/json} 格式取代指定 ID 的資源。
+	 *
+	 * <p>對 {@code PUT /items/123} 發出請求，body 為 JSON 物件，
+	 * 驗證伺服器回應不為 {@code null}。</p>
+	 *
+	 * <p>預期回應格式：</p>
+	 * <pre>
+	 * {
+	 *   "method": "PUT",
+	 *   "contentType": "application/json",
+	 *   "message": "ID 123 的資源已更新",
+	 *   "id": "123",
+	 *   "data": { "key1": "value1", "key2": "value2" }
+	 * }
+	 * </pre>
+	 *
+	 * @throws IOException 若網路連線發生問題時拋出
+	 */
+	@Test
+	void testPutJson() throws IOException {
+		Map<String, String> formData = new LinkedHashMap<>();
+		formData.put("key1", "value1");
+		formData.put("key2", "value2");
+
+		String response = okHttpClientUtility.put("/items", "123", formData, "application/json");
+
+		System.out.println("=== PUT (application/json) Response ===");
+		System.out.println(response);
+
+		assertNotNull(response);
+	}
+
+	/**
+	 * 測試 HTTP PATCH 請求，以 {@code application/json} 格式部分更新指定 ID 的資源。
+	 *
+	 * <p>對 {@code PATCH /items/123} 發出請求，body 為 JSON 物件，
+	 * 驗證伺服器回應不為 {@code null}。</p>
+	 *
+	 * <p>預期回應格式：</p>
+	 * <pre>
+	 * {
+	 *   "method": "PATCH",
+	 *   "contentType": "application/json",
+	 *   "message": "ID 123 的資源已部分更新",
+	 *   "id": "123",
+	 *   "data": { "key1": "value1", "key2": "value2" }
+	 * }
+	 * </pre>
+	 *
+	 * @throws IOException 若網路連線發生問題時拋出
+	 */
+	@Test
+	void testPatchJson() throws IOException {
+		Map<String, String> formData = new LinkedHashMap<>();
+		formData.put("key1", "value1");
+		formData.put("key2", "value2");
+
+		String response = okHttpClientUtility.patch("/items", "123", formData, "application/json");
+
+		System.out.println("=== PATCH (application/json) Response ===");
+		System.out.println(response);
+
+		assertNotNull(response);
+	}
+
+	/**
+	 * 測試 HTTP DELETE 請求，以 {@code application/json} 格式帶入 body，刪除指定 ID 的資源。
+	 *
+	 * <p>對 {@code DELETE /items/123} 發出請求，body 為 JSON 物件，
+	 * 驗證伺服器回應不為 {@code null}。</p>
+	 *
+	 * <p>預期回應格式：</p>
+	 * <pre>
+	 * {
+	 *   "method": "DELETE",
+	 *   "contentType": "application/json",
+	 *   "message": "ID 123 的資源已刪除",
+	 *   "id": "123",
+	 *   "data": { "key1": "value1", "key2": "value2" }
+	 * }
+	 * </pre>
+	 *
+	 * @throws IOException 若網路連線發生問題時拋出
+	 */
+	@Test
+	void testDeleteJson() throws IOException {
+		Map<String, String> formData = new LinkedHashMap<>();
+		formData.put("key1", "value1");
+		formData.put("key2", "value2");
+
+		String response = okHttpClientUtility.delete("/items", "123", formData, "application/json");
+
+		System.out.println("=== DELETE (application/json) Response ===");
+		System.out.println(response);
+
+		assertNotNull(response);
+	}
 }
 

@@ -1,6 +1,7 @@
 package com.example.okHttpClientDemo.utilities;
 
 import com.example.okHttpClientDemo.config.PropertyConfig;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.MediaType;
 import okhttp3.MultipartBody;
 import okhttp3.OkHttpClient;
@@ -39,6 +40,10 @@ import java.util.concurrent.TimeUnit;
  * // POST 帶 application/x-www-form-urlencoded
  * Map&lt;String, String&gt; form = Map.of("key1", "value1", "key2", "value2");
  * String result = okHttpClientUtility.post("/items", form, "application/x-www-form-urlencoded");
+ *
+ * // POST 帶 application/json
+ * Map&lt;String, String&gt; form = Map.of("key1", "value1", "key2", "value2");
+ * String result = okHttpClientUtility.post("/items", form, "application/json");
  * </pre>
  *
  * @author  okHttpClientDemo
@@ -133,32 +138,18 @@ public class OkHttpClientUtility {
      * <ul>
      *   <li>{@code multipart/form-data}（預設，當傳入其他值時亦使用此格式）</li>
      *   <li>{@code application/x-www-form-urlencoded}</li>
+     *   <li>{@code application/json}（Map 會自動序列化為 JSON 字串）</li>
      * </ul>
-     *
-     * <p>範例請求（x-www-form-urlencoded）：{@code POST http://localhost:3000/items}，
-     * body 為 {@code key1=value1&key2=value2}</p>
-     *
-     * <p>範例回應：</p>
-     * <pre>
-     * {
-     *   "method": "POST",
-     *   "contentType": "application/x-www-form-urlencoded",
-     *   "message": "x-www-form-urlencoded 已轉換為 JSON",
-     *   "data": { "key1": "value1", "key2": "value2" }
-     * }
-     * </pre>
      *
      * @param path        API 路徑，例如 {@code /items}
      * @param formData    要傳送的欄位，key 為欄位名稱，value 為欄位值
-     * @param contentType 指定 Content-Type，例如 {@code "application/x-www-form-urlencoded"}
-     *                    或 {@code "multipart/form-data"}
+     * @param contentType 指定 Content-Type，例如 {@code "application/json"}、
+     *                    {@code "application/x-www-form-urlencoded"} 或 {@code "multipart/form-data"}
      * @return 伺服器回應的 body 字串（通常為 JSON）
      * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
      */
     public String post(String path, Map<String, String> formData, String contentType) throws IOException {
-        RequestBody body = "application/x-www-form-urlencoded".equals(contentType)
-                ? buildUrlEncodedBody(formData)
-                : buildFormBody(formData);
+        RequestBody body = buildBody(formData, contentType);
 
         Request request = new Request.Builder()
                 .url(propertyConfig.getApiUrl() + path)
@@ -208,6 +199,7 @@ public class OkHttpClientUtility {
      * <ul>
      *   <li>{@code multipart/form-data}（預設）</li>
      *   <li>{@code application/x-www-form-urlencoded}</li>
+     *   <li>{@code application/json}（Map 會自動序列化為 JSON 字串）</li>
      * </ul>
      *
      * @param path        API 路徑，例如 {@code /items}
@@ -218,9 +210,7 @@ public class OkHttpClientUtility {
      * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
      */
     public String put(String path, String id, Map<String, String> formData, String contentType) throws IOException {
-        RequestBody body = "application/x-www-form-urlencoded".equals(contentType)
-                ? buildUrlEncodedBody(formData)
-                : buildFormBody(formData);
+        RequestBody body = buildBody(formData, contentType);
 
         Request request = new Request.Builder()
                 .url(propertyConfig.getApiUrl() + path + "/" + id)
@@ -269,6 +259,7 @@ public class OkHttpClientUtility {
      * <ul>
      *   <li>{@code multipart/form-data}（預設）</li>
      *   <li>{@code application/x-www-form-urlencoded}</li>
+     *   <li>{@code application/json}（Map 會自動序列化為 JSON 字串）</li>
      * </ul>
      *
      * @param path        API 路徑，例如 {@code /items}
@@ -279,9 +270,7 @@ public class OkHttpClientUtility {
      * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
      */
     public String patch(String path, String id, Map<String, String> formData, String contentType) throws IOException {
-        RequestBody body = "application/x-www-form-urlencoded".equals(contentType)
-                ? buildUrlEncodedBody(formData)
-                : buildFormBody(formData);
+        RequestBody body = buildBody(formData, contentType);
 
         Request request = new Request.Builder()
                 .url(propertyConfig.getApiUrl() + path + "/" + id)
@@ -325,6 +314,65 @@ public class OkHttpClientUtility {
         return executeRequest(request);
     }
 
+    /**
+     * 發送 HTTP DELETE 請求，以 multipart/form-data 格式帶入 body，刪除指定 ID 的資源。
+     *
+     * @param path     API 路徑，例如 {@code /items}
+     * @param id       要刪除的資源 ID
+     * @param formData 要以 form-data 格式傳送的欄位
+     * @return 伺服器回應的 body 字串（通常為 JSON）
+     * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
+     */
+    public String delete(String path, String id, Map<String, String> formData) throws IOException {
+        RequestBody body = buildFormBody(formData);
+
+        Request request = new Request.Builder()
+                .url(propertyConfig.getApiUrl() + path + "/" + id)
+                .delete(body)
+                .build();
+
+        return executeRequest(request);
+    }
+
+    /**
+     * 發送 HTTP DELETE 請求，依 {@code contentType} 決定 body 格式，刪除指定 ID 的資源。
+     *
+     * <p>支援的 Content-Type：</p>
+     * <ul>
+     *   <li>{@code multipart/form-data}（預設）</li>
+     *   <li>{@code application/x-www-form-urlencoded}</li>
+     *   <li>{@code application/json}（Map 會自動序列化為 JSON 字串）</li>
+     * </ul>
+     *
+     * <p>範例回應（application/json）：</p>
+     * <pre>
+     * {
+     *   "method": "DELETE",
+     *   "contentType": "application/json",
+     *   "message": "ID 123 的資源已刪除",
+     *   "id": "123",
+     *   "data": { "key1": "value1", "key2": "value2" }
+     * }
+     * </pre>
+     *
+     * @param path        API 路徑，例如 {@code /items}
+     * @param id          要刪除的資源 ID
+     * @param formData    要傳送的欄位
+     * @param contentType 指定 Content-Type
+     * @return 伺服器回應的 body 字串（通常為 JSON）
+     * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
+     */
+    public String delete(String path, String id, Map<String, String> formData, String contentType) throws IOException {
+        RequestBody body = buildBody(formData, contentType);
+
+        Request request = new Request.Builder()
+                .url(propertyConfig.getApiUrl() + path + "/" + id)
+                .delete(body)
+                .build();
+
+        return executeRequest(request);
+    }
+
     // =========================================================================
     // 私有輔助方法
     // =========================================================================
@@ -359,6 +407,48 @@ public class OkHttpClientUtility {
         }
 
         return builder.build();
+    }
+
+    /**
+     * 依據 {@code contentType} 將 {@code Map} 轉換為對應的 {@link RequestBody}。
+     *
+     * <ul>
+     *   <li>{@code "application/json"} → JSON 字串 body</li>
+     *   <li>{@code "application/x-www-form-urlencoded"} → URL 編碼 body</li>
+     *   <li>其他（含 {@code null}）→ multipart/form-data body</li>
+     * </ul>
+     *
+     * @param formData    表單欄位 Map
+     * @param contentType 指定的 Content-Type
+     * @return 對應的 {@link RequestBody}
+     * @throws IOException 當 JSON 序列化失敗時拋出
+     */
+    private RequestBody buildBody(Map<String, String> formData, String contentType) throws IOException {
+        if ("application/json".equals(contentType)) {
+            return buildJsonBody(formData);
+        } else if ("application/x-www-form-urlencoded".equals(contentType)) {
+            return buildUrlEncodedBody(formData);
+        } else {
+            return buildFormBody(formData);
+        }
+    }
+
+    /**
+     * 將 {@code Map} 格式的欄位序列化為 JSON 字串，並組合成 OkHttp {@link RequestBody}（application/json）。
+     *
+     * <p>例如 {@code {"key1": "value1", "key2": "value2"}} 會被序列化為
+     * {@code {"key1":"value1","key2":"value2"}}。</p>
+     *
+     * @param data 欄位 Map，key 為欄位名稱，value 為欄位值；
+     *             傳入 {@code null} 時以空物件 {@code {}} 替代
+     * @return 組合完成的 {@link RequestBody}，Content-Type 為 {@code application/json}
+     * @throws IOException 當 JSON 序列化失敗時拋出
+     */
+    private RequestBody buildJsonBody(Map<String, String> data) throws IOException {
+        MediaType mediaType = MediaType.parse("application/json");
+        ObjectMapper mapper = new ObjectMapper();
+        String json = mapper.writeValueAsString(data != null ? data : Map.of());
+        return RequestBody.create(json, mediaType);
     }
 
     /**
