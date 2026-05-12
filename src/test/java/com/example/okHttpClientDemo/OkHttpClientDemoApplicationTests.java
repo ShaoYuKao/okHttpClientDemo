@@ -1,5 +1,6 @@
 package com.example.okHttpClientDemo;
 
+import com.example.okHttpClientDemo.utilities.ContentType;
 import com.example.okHttpClientDemo.utilities.OkHttpClientUtility;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -226,7 +227,7 @@ class OkHttpClientDemoApplicationTests {
 		formData.put("key1", "value1");
 		formData.put("key2", "value2");
 
-		String response = okHttpClientUtility.post("/items", formData, "application/x-www-form-urlencoded");
+		String response = okHttpClientUtility.post("/items", formData, ContentType.APPLICATION_X_WWW_FORM_URLENCODED);
 
 		System.out.println("=== POST (x-www-form-urlencoded) Response ===");
 		System.out.println(response);
@@ -259,7 +260,7 @@ class OkHttpClientDemoApplicationTests {
 		formData.put("key1", "value1");
 		formData.put("key2", "value2");
 
-		String response = okHttpClientUtility.put("/items", "123", formData, "application/x-www-form-urlencoded");
+		String response = okHttpClientUtility.put("/items", "123", formData, ContentType.APPLICATION_X_WWW_FORM_URLENCODED);
 
 		System.out.println("=== PUT (x-www-form-urlencoded) Response ===");
 		System.out.println(response);
@@ -292,7 +293,7 @@ class OkHttpClientDemoApplicationTests {
 		formData.put("key1", "value1");
 		formData.put("key2", "value2");
 
-		String response = okHttpClientUtility.patch("/items", "123", formData, "application/x-www-form-urlencoded");
+		String response = okHttpClientUtility.patch("/items", "123", formData, ContentType.APPLICATION_X_WWW_FORM_URLENCODED);
 
 		System.out.println("=== PATCH (x-www-form-urlencoded) Response ===");
 		System.out.println(response);
@@ -328,7 +329,7 @@ class OkHttpClientDemoApplicationTests {
 		formData.put("key1", "value1");
 		formData.put("key2", "value2");
 
-		String response = okHttpClientUtility.post("/items", formData, "application/json");
+		String response = okHttpClientUtility.post("/items", formData, ContentType.APPLICATION_JSON);
 
 		System.out.println("=== POST (application/json) Response ===");
 		System.out.println(response);
@@ -361,7 +362,7 @@ class OkHttpClientDemoApplicationTests {
 		formData.put("key1", "value1");
 		formData.put("key2", "value2");
 
-		String response = okHttpClientUtility.put("/items", "123", formData, "application/json");
+		String response = okHttpClientUtility.put("/items", "123", formData, ContentType.APPLICATION_JSON);
 
 		System.out.println("=== PUT (application/json) Response ===");
 		System.out.println(response);
@@ -394,7 +395,7 @@ class OkHttpClientDemoApplicationTests {
 		formData.put("key1", "value1");
 		formData.put("key2", "value2");
 
-		String response = okHttpClientUtility.patch("/items", "123", formData, "application/json");
+		String response = okHttpClientUtility.patch("/items", "123", formData, ContentType.APPLICATION_JSON);
 
 		System.out.println("=== PATCH (application/json) Response ===");
 		System.out.println(response);
@@ -427,7 +428,7 @@ class OkHttpClientDemoApplicationTests {
 		formData.put("key1", "value1");
 		formData.put("key2", "value2");
 
-		String response = okHttpClientUtility.delete("/items", "123", formData, "application/json");
+		String response = okHttpClientUtility.delete("/items", "123", formData, ContentType.APPLICATION_JSON);
 
 		System.out.println("=== DELETE (application/json) Response ===");
 		System.out.println(response);

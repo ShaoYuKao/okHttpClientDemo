@@ -39,11 +39,11 @@ import java.util.concurrent.TimeUnit;
  *
  * // POST 帶 application/x-www-form-urlencoded
  * Map&lt;String, String&gt; form = Map.of("key1", "value1", "key2", "value2");
- * String result = okHttpClientUtility.post("/items", form, "application/x-www-form-urlencoded");
+ * String result = okHttpClientUtility.post("/items", form, ContentType.APPLICATION_X_WWW_FORM_URLENCODED);
  *
  * // POST 帶 application/json
  * Map&lt;String, String&gt; form = Map.of("key1", "value1", "key2", "value2");
- * String result = okHttpClientUtility.post("/items", form, "application/json");
+ * String result = okHttpClientUtility.post("/items", form, ContentType.APPLICATION_JSON);
  * </pre>
  *
  * @author  okHttpClientDemo
@@ -143,12 +143,13 @@ public class OkHttpClientUtility {
      *
      * @param path        API 路徑，例如 {@code /items}
      * @param formData    要傳送的欄位，key 為欄位名稱，value 為欄位值
-     * @param contentType 指定 Content-Type，例如 {@code "application/json"}、
-     *                    {@code "application/x-www-form-urlencoded"} 或 {@code "multipart/form-data"}
+     * @param contentType 指定 Content-Type，使用 {@link ContentType} 列舉，
+     *                    例如 {@code ContentType.APPLICATION_JSON}、
+     *                    {@code ContentType.APPLICATION_X_WWW_FORM_URLENCODED} 或 {@code ContentType.MULTIPART_FORM_DATA}
      * @return 伺服器回應的 body 字串（通常為 JSON）
      * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
      */
-    public String post(String path, Map<String, String> formData, String contentType) throws IOException {
+    public String post(String path, Map<String, String> formData, ContentType contentType) throws IOException {
         RequestBody body = buildBody(formData, contentType);
 
         Request request = new Request.Builder()
@@ -205,11 +206,11 @@ public class OkHttpClientUtility {
      * @param path        API 路徑，例如 {@code /items}
      * @param id          要更新的資源 ID
      * @param formData    要傳送的欄位
-     * @param contentType 指定 Content-Type
+     * @param contentType 指定 Content-Type，使用 {@link ContentType} 列舉
      * @return 伺服器回應的 body 字串（通常為 JSON）
      * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
      */
-    public String put(String path, String id, Map<String, String> formData, String contentType) throws IOException {
+    public String put(String path, String id, Map<String, String> formData, ContentType contentType) throws IOException {
         RequestBody body = buildBody(formData, contentType);
 
         Request request = new Request.Builder()
@@ -265,11 +266,11 @@ public class OkHttpClientUtility {
      * @param path        API 路徑，例如 {@code /items}
      * @param id          要部分更新的資源 ID
      * @param formData    要傳送的欄位
-     * @param contentType 指定 Content-Type
+     * @param contentType 指定 Content-Type，使用 {@link ContentType} 列舉
      * @return 伺服器回應的 body 字串（通常為 JSON）
      * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
      */
-    public String patch(String path, String id, Map<String, String> formData, String contentType) throws IOException {
+    public String patch(String path, String id, Map<String, String> formData, ContentType contentType) throws IOException {
         RequestBody body = buildBody(formData, contentType);
 
         Request request = new Request.Builder()
@@ -358,11 +359,11 @@ public class OkHttpClientUtility {
      * @param path        API 路徑，例如 {@code /items}
      * @param id          要刪除的資源 ID
      * @param formData    要傳送的欄位
-     * @param contentType 指定 Content-Type
+     * @param contentType 指定 Content-Type，使用 {@link ContentType} 列舉
      * @return 伺服器回應的 body 字串（通常為 JSON）
      * @throws IOException 當網路連線或 I/O 發生錯誤時拋出
      */
-    public String delete(String path, String id, Map<String, String> formData, String contentType) throws IOException {
+    public String delete(String path, String id, Map<String, String> formData, ContentType contentType) throws IOException {
         RequestBody body = buildBody(formData, contentType);
 
         Request request = new Request.Builder()
@@ -413,24 +414,25 @@ public class OkHttpClientUtility {
      * 依據 {@code contentType} 將 {@code Map} 轉換為對應的 {@link RequestBody}。
      *
      * <ul>
-     *   <li>{@code "application/json"} → JSON 字串 body</li>
-     *   <li>{@code "application/x-www-form-urlencoded"} → URL 編碼 body</li>
-     *   <li>其他（含 {@code null}）→ multipart/form-data body</li>
+     *   <li>{@link ContentType#APPLICATION_JSON} → JSON 字串 body</li>
+     *   <li>{@link ContentType#APPLICATION_X_WWW_FORM_URLENCODED} → URL 編碼 body</li>
+     *   <li>{@link ContentType#MULTIPART_FORM_DATA}（含 {@code null}）→ multipart/form-data body</li>
      * </ul>
      *
      * @param formData    表單欄位 Map
-     * @param contentType 指定的 Content-Type
+     * @param contentType 指定的 Content-Type 列舉值
      * @return 對應的 {@link RequestBody}
      * @throws IOException 當 JSON 序列化失敗時拋出
      */
-    private RequestBody buildBody(Map<String, String> formData, String contentType) throws IOException {
-        if ("application/json".equals(contentType)) {
-            return buildJsonBody(formData);
-        } else if ("application/x-www-form-urlencoded".equals(contentType)) {
-            return buildUrlEncodedBody(formData);
-        } else {
+    private RequestBody buildBody(Map<String, String> formData, ContentType contentType) throws IOException {
+        if (contentType == null) {
             return buildFormBody(formData);
         }
+        return switch (contentType) {
+            case APPLICATION_JSON -> buildJsonBody(formData);
+            case APPLICATION_X_WWW_FORM_URLENCODED -> buildUrlEncodedBody(formData);
+            default -> buildFormBody(formData);
+        };
     }
 
     /**
